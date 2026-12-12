@@ -184,10 +184,10 @@ function ExportMenu({ tab, query }) {
   const ref = useRef(null);
   const { isAdmin } = useData();
   const [open, , toggle, close] = useToggle();
-  const exportCsv = () => {
+  const download = (params) => {
     const g1 = localStorage.getItem(`tt.${tab}.g1`) || (tab === 'weekly' ? (isAdmin ? 'user' : 'project') : 'project');
     const g2 = localStorage.getItem(`tt.${tab}.g2`) || 'description';
-    const extra = qs({ type: tab, group1: g1, group2: g2 });
+    const extra = qs({ type: tab, group1: g1, group2: g2, ...params });
     window.location.href = apiLink(`/api/reports/export?${query}&${extra}`);
     close();
   };
@@ -197,7 +197,14 @@ function ExportMenu({ tab, query }) {
         <Download size={16} /> Export <ChevronDown size={14} />
       </button>
       <Popover anchorRef={ref} open={open} onClose={close} align="right" className="menu">
-        <button type="button" className="menu-item" onClick={exportCsv}>Save as CSV</button>
+        <button type="button" className="menu-item export-item" onClick={() => download({})}>
+          <span className="export-item-title">Save as CSV</span>
+          <span className="export-item-desc">Time entries only. The to-do list is not included.</span>
+        </button>
+        <button type="button" className="menu-item export-item" onClick={() => download({ format: 'xlsx' })}>
+          <span className="export-item-title">Save as Excel</span>
+          <span className="export-item-desc">Two sheets: time entries, and the to-dos of the same projects in this date range.</span>
+        </button>
       </Popover>
     </>
   );

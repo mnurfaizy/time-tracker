@@ -153,6 +153,22 @@ CREATE TABLE IF NOT EXISTS entry_projects (
   PRIMARY KEY (entry_id, project_id)
 );
 
+-- Personal to-do board: context for reports. Days are local "YYYY-MM-DD" and optional; a to-do
+-- without them counts from the day it was written until the day it was done (or still open).
+CREATE TABLE IF NOT EXISTS todos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  workspace_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  text TEXT NOT NULL,
+  project_ids TEXT NOT NULL DEFAULT '[]',
+  start_day TEXT,
+  end_day TEXT,
+  done_at INTEGER,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_todos_ws_user ON todos(workspace_id, user_id);
+
 CREATE TABLE IF NOT EXISTS oauth_states (
   state TEXT PRIMARY KEY,
   user_id INTEGER,

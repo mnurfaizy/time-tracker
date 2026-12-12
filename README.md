@@ -12,6 +12,8 @@ Aplikasi web time tracking dengan tampilan dan alur kerja seperti Clockify. 100%
 | **Dashboard** | Total waktu, top project/client, grafik, aktivitas terbanyak, aktivitas tim (admin). |
 | **Reports** | Summary (group by 2 level + donut), Detailed (bisa diedit), Weekly. Filter Team/Client/Project/Tag/Billable/Description. Rentang tanggal bebas (hari ini sampai tahunan atau custom). |
 | **Ekspor CSV** | Tanpa batas, rentang tanggal apa saja, untuk ketiga jenis report. Terbuka benar di Excel/Google Sheets. |
+| **To-do** | Papan to-do pribadi di halaman Time Tracker: ketik lalu Enter. Opsional: project dan rentang tanggal rencana; waktu dibuat dan selesai dicatat otomatis. To-do tanpa tanggal dihitung dari hari ditulis sampai hari selesai (yang masih terbuka terus terbawa). |
+| **Ekspor Excel** | **Export → Save as Excel** berisi 2 sheet: report time entries + sheet **To-do**. To-do masuk bila rentangnya beririsan dengan rentang report dan project-nya muncul di time entries report itu (to-do tanpa project tetap ikut), selesai maupun belum; diurutkan per project. **Save as CSV** hanya berisi time entries. |
 | **Projects/Clients/Tags** | Client, project (warna, public/private, anggota, rate per jam, billable default, catatan), task, tag. Archive/restore/delete. |
 | **Team** | Admin menambah anggota, mengubah role, reset password, menonaktifkan akun. |
 | **Google Calendar** | Setiap user menghubungkan akun Google masing-masing. Event tampil di Calendar, dan (opsional) setiap time entry otomatis ditulis ke Google Calendar. |

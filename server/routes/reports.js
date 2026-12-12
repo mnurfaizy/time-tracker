@@ -4,6 +4,8 @@ import { requireAuth } from '../auth.js';
 import { bad, idList, str } from '../util.js';
 import { ENTRY_SELECT, mapEntry } from '../lib/entries.js';
 import { toCsv } from '../lib/csv.js';
+import { createXlsx } from '../lib/xlsx.js';
+import { mapTodo } from './todos.js';
 import { dayKey, dayKeysInRange, clockTime, formatDuration, hoursDecimal, validTimeZone } from '../../shared/time.js';
 import { summarize, weekly, entryDuration, entryAmount, entryRate, totals, groupLabel, GROUP_OPTIONS } from '../../shared/report.js';
 
@@ -131,12 +133,94 @@ r.get('/team-now', async (req, res) => {
 });
 
 const groupParam = (v, fallback) => (GROUP_OPTIONS.some(([k]) => k === v) ? v : fallback);
-const money = (n) => (Math.round(n * 100) / 100).toFixed(2);
 
-// Unlimited CSV export of any date range.
+/** A number cell: written as text in CSV (keeps "1.50"), as a real number in Excel. */
+class Num {
+  constructor(text) {
+    this.text = text;
+  }
+}
+const money = (n) => new Num((Math.round(n * 100) / 100).toFixed(2));
+const decimal = (ms) => new Num(hoursDecimal(ms));
+const forCsv = (rows) => rows.map((row) => row.map((v) => (v instanceof Num ? v.text : v)));
+const forXlsx = (rows) => rows.map((row) => row.map((v) => (v instanceof Num ? Number(v.text) : v)));
+
+/**
+ * To-dos that go with a report: the to-do's days overlap the range (planned start, or the day it was
+ * written, until planned end, or the day it was done; open ones run on) and it shares a project with
+ * the report's time entries. To-dos without a project are kept, unless a project/client filter rules
+ * "without" out. Same people as the entries. Sorted by project, so each project's list reads together.
+ */
+export async function todoRows(user, f, tz, entries) {
+  const entryProjects = new Set();
+  for (const e of entries) {
+    for (const p of e.projects ?? []) entryProjects.add(p.id);
+    if (e.projectId != null) entryProjects.add(e.projectId);
+  }
+  const where = ['t.workspace_id = ?'];
+  const params = [user.wsId];
+  if (user.role !== 'admin') {
+    where.push('t.user_id = ?');
+    params.push(user.id);
+  } else if (f.users) {
+    where.push(f.users.length ? `t.user_id IN (${f.users.map(() => '?').join(',')})` : '0');
+    params.push(...f.users);
+  }
+  const [rows, projects] = await Promise.all([
+    q.all(`SELECT t.*, u.name AS user_name FROM todos t JOIN users u ON u.id = t.user_id WHERE ${where.join(' AND ')}`, ...params),
+    q.all('SELECT p.id, p.name, p.client_id, c.name AS client_name FROM projects p LEFT JOIN clients c ON c.id = p.client_id WHERE p.workspace_id = ?', user.wsId),
+  ]);
+  const projectById = new Map(projects.map((p) => [p.id, p]));
+  const first = dayKey(f.start, tz);
+  const last = dayKey(f.end - 1, tz);
+
+  const list = [];
+  for (const row of rows) {
+    const t = mapTodo(row);
+    const from = t.startDay ?? dayKey(t.createdAt, tz);
+    const to = t.endDay ?? (t.doneAt != null ? dayKey(t.doneAt, tz) : null);
+    if (from > last || (to != null && to < first)) continue;
+
+    const projs = t.projectIds.map((pid) => projectById.get(pid)).filter(Boolean);
+    if (projs.length) {
+      if (!projs.some((p) => entryProjects.has(p.id))) continue;
+    } else if ((f.projects && !f.projects.includes(0)) || (f.clients && !f.clients.includes(0))) {
+      continue;
+    }
+    const project = projs.map((p) => p.name).join(', ');
+    list.push({
+      sortKey: [project ? 0 : 1, project.toLowerCase(), t.createdAt],
+      cells: [
+        project,
+        [...new Set(projs.map((p) => p.client_name).filter(Boolean))].join(', '),
+        t.text,
+        t.done ? 'Done' : 'Open',
+        t.startDay ?? '',
+        t.endDay ?? '',
+        `${dayKey(t.createdAt, tz)} ${clockTime(t.createdAt, tz, '24')}`,
+        t.doneAt != null ? `${dayKey(t.doneAt, tz)} ${clockTime(t.doneAt, tz, '24')}` : '',
+        row.user_name,
+      ],
+    });
+  }
+  list.sort((a, b) => a.sortKey[0] - b.sortKey[0] || a.sortKey[1].localeCompare(b.sortKey[1]) || a.sortKey[2] - b.sortKey[2]);
+  return [
+    ['Project', 'Client', 'To-do', 'Status', 'Planned From', 'Planned To', 'Added', 'Completed', 'User'],
+    ...list.map((x) => x.cells),
+  ];
+}
+
+// Unlimited export of any date range: CSV (one report) or Excel (the report plus a To-do sheet).
 r.get('/export', async (req, res) => {
   const f = readFilters(req.query);
   const tz = validTimeZone(req.query.tz) ? req.query.tz : 'UTC';
+  const range = `${dayKey(f.start, tz)}_${dayKey(f.end - 1, tz)}`;
+  const send = (filename, type, body) => {
+    res.setHeader('Content-Type', type);
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(body);
+  };
   const type = ['detailed', 'summary', 'weekly'].includes(req.query.type) ? req.query.type : 'detailed';
   const settings = await getSettings(req.ws.id);
   const cur = settings.currency;
@@ -159,7 +243,7 @@ r.get('/export', async (req, res) => {
         projNames || (e.projectName ?? ''), clientNames || (e.clientName ?? ''), e.description, e.taskName ?? '', e.userName, e.userEmail,
         e.tagIds.map(ctx.tagName).filter(Boolean).join(', '), e.billable ? 'Yes' : 'No',
         dayKey(e.start, tz), clockTime(e.start, tz, '24', true), dayKey(e.end, tz), clockTime(e.end, tz, '24', true),
-        formatDuration(dur), hoursDecimal(dur),
+        formatDuration(dur), decimal(dur),
         money(e.billable ? entryRate(e, ctx.defaultRate) : 0), money(entryAmount(e, ctx.defaultRate)),
       ]);
     }
@@ -170,13 +254,13 @@ r.get('/export', async (req, res) => {
     rows.push([groupLabel(g1), ...(withClient ? ['Client'] : []), ...(g2 ? [groupLabel(g2)] : []), 'Time (h)', 'Time (decimal)', `Amount (${cur})`]);
     for (const n of summarize(entries, g1, g2, ctx)) {
       const lead = [n.label, ...(withClient ? [n.sub ?? ''] : [])];
-      rows.push([...lead, ...(g2 ? [''] : []), formatDuration(n.duration), hoursDecimal(n.duration), money(n.amount)]);
+      rows.push([...lead, ...(g2 ? [''] : []), formatDuration(n.duration), decimal(n.duration), money(n.amount)]);
       for (const c of n.children) {
-        rows.push([...lead.map(() => ''), c.label, formatDuration(c.duration), hoursDecimal(c.duration), money(c.amount)]);
+        rows.push([...lead.map(() => ''), c.label, formatDuration(c.duration), decimal(c.duration), money(c.amount)]);
       }
     }
     const t = totals(entries, ctx.defaultRate);
-    rows.push(['Total', ...(withClient ? [''] : []), ...(g2 ? [''] : []), formatDuration(t.duration), hoursDecimal(t.duration), money(t.amount)]);
+    rows.push(['Total', ...(withClient ? [''] : []), ...(g2 ? [''] : []), formatDuration(t.duration), decimal(t.duration), money(t.amount)]);
   } else {
     const by = groupParam(req.query.group1, 'user');
     const days = dayKeysInRange(f.start, f.end, tz);
@@ -190,11 +274,15 @@ r.get('/export', async (req, res) => {
     ]);
   }
 
-  const filename = `time-report-${type}_${dayKey(f.start, tz)}_${dayKey(f.end - 1, tz)}.csv`;
-  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-  res.setHeader('Cache-Control', 'no-store');
-  res.send(toCsv(rows));
+  if (req.query.format === 'xlsx') {
+    const label = { detailed: 'Detailed report', summary: 'Summary report', weekly: 'Weekly report' }[type];
+    const workbook = createXlsx([
+      { name: label, rows: forXlsx(rows) },
+      { name: 'To-do', rows: await todoRows(req.user, f, tz, entries) },
+    ]);
+    return send(`time-report-${type}_${range}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', workbook);
+  }
+  send(`time-report-${type}_${range}.csv`, 'text/csv; charset=utf-8', toCsv(forCsv(rows)));
 });
 
 export default r;
