@@ -776,3 +776,36 @@ select.filter-btn { padding-right: 10px; }
 .team-now-project .dot { margin-right: 5px; }
 .team-now-time { flex: none; text-align: right; }
 .team-now-elapsed { font-variant-numeric: tabular-nums; color: var(--primary-text); }
+
+/* ---------------------------------------------------------------- To-do board */
+.todo-board { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px 18px; margin-bottom: 24px; }
+.todo-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.todo-title { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: var(--text); }
+.todo-title svg { color: var(--text-2); }
+.todo-hint { color: var(--muted); font-size: 12px; }
+.todo-add { margin-top: 12px; }
+.todo-add .input { width: 100%; }
+.todo-empty { color: var(--muted); font-size: 13px; padding: 10px 2px 2px; }
+.todo-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.todo-item { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-top: 1px solid var(--border); }
+.todo-item:first-child { border-top: 0; }
+.todo-main { flex: 1; min-width: 0; }
+.todo-text { display: block; width: 100%; text-align: left; font-weight: 600; color: var(--text); white-space: pre-wrap; word-break: break-word; cursor: text; }
+.todo-item.is-done .todo-text { color: var(--muted); text-decoration: line-through; }
+.todo-edit { width: 100%; padding: 4px 8px; }
+.todo-meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.todo-range { margin-left: 4px; color: var(--primary-text); }
+.todo-project { max-width: 220px; flex-shrink: 0; }
+.todo-delete:hover:not(:disabled) { color: var(--danger); }
+.todo-done-toggle { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; color: var(--text-2); font-size: 13px; font-weight: 700; }
+.todo-range-pop { padding: 14px; width: 240px; display: flex; flex-direction: column; gap: 10px; }
+.todo-range-pop label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: var(--text-2); }
+.todo-range-title { font-weight: 700; }
+.todo-range-title span { color: var(--muted); font-weight: 600; font-size: 12px; }
+.todo-range-actions { display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 720px) {
+  .todo-item { flex-wrap: wrap; }
+  .todo-project { max-width: 100%; }
+}
+.export-item { flex-direction: column; align-items: flex-start; gap: 2px; max-width: 280px; }
+.export-item-desc { color: var(--muted); font-size: 12px; font-weight: 500; line-height: 1.4; white-space: normal; }

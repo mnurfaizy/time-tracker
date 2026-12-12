@@ -7,6 +7,7 @@ import { TimeInput, DurationInput, DateButton } from '../components/inputs.jsx';
 import { KebabMenu, Popover, Spinner } from '../components/ui.jsx';
 import { EntryModal } from '../components/EntryModal.jsx';
 import { TrackerOverview, fmtHours } from '../components/TrackerOverview.jsx';
+import { TodoBoard } from '../components/TodoBoard.jsx';
 import { useDictation, MicButton, DictationPanel } from '../components/Dictation.jsx';
 import {
   formatDuration, fmtDayLabel, fmtDate, fmtTime, startOfDay, startOfWeek, addDays, atMinutes, moveToDay, DAY,
@@ -192,6 +193,7 @@ export default function Tracker() {
         onAddManual={addManual}
         recent={entries}
       />
+      <TodoBoard onStartTimer={(t) => start({ ...emptyDraft, description: t.text, projectIds: t.projectIds })} />
       {!loading && <TrackerOverview entriesVersion={entries} running={running} />}
       {loading ? (
         <div className="center-pad"><Spinner /></div>
