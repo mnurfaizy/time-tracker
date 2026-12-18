@@ -28,6 +28,7 @@ const HOST = process.env.HOST || '0.0.0.0';
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', process.env.TRUST_PROXY || 'loopback, linklocal, uniquelocal');
+app.get('/health', (req, res) => res.send('ok'));
 
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
